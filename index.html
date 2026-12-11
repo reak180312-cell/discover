@@ -112,6 +112,11 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible{
 .top,.txt,.stamp{zoom:var(--z,1)}
 .txt{padding-bottom:max(14px,calc(env(safe-area-inset-bottom) - 10px))}
 .meta div>span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+/* cut-off text gets a small arrow that opens the rest */
+.meta div.open>span{-webkit-line-clamp:unset;display:block}
+.meta .mx{display:inline-grid;place-items:center;width:34px;height:24px;margin-top:3px;border-radius:12px;border:0;color:var(--pen);background:rgba(29,23,48,.08)}
+.meta .mx svg{width:14px;height:14px;transition:transform .2s}
+.meta div.open .mx svg{transform:rotate(180deg)}
 .stub{position:relative;border:0}
 .stub::before{content:"";position:absolute;top:0;bottom:0;inset-inline-start:0;width:1.5px;background:repeating-linear-gradient(var(--pen2) 0 4px,transparent 4px 8px)}
 .empty{height:100%;display:grid;place-items:center;text-align:center;padding:40px 28px}
@@ -273,7 +278,7 @@ function scene(cat,id,small){
 let db=null,days=[],cur=null,items=[],fb={},profile={interests:[],hobbies:[],goals:[],about:'',details:{}},sheetKind=null,profLoaded=false,late=false;
 const feed=$('#feed');
 function fit(){const p=$('#app');p.style.setProperty('--z',Math.max(.7,Math.min(1,p.clientWidth/440,p.clientHeight/700)).toFixed(4))}
-fit();addEventListener('resize',()=>{fit();tint()});
+fit();addEventListener('resize',()=>{fit();tint();if(typeof markClamp==='function')markClamp()});
 /* top strip colour: average of the photo's visible top edge */
 const tops={};let tintN=0;
 function sample(src,w,h){const a=$('#app'),r=a.clientWidth/a.clientHeight,vw=Math.min(w,h*r),vh=Math.min(h,w/r),c=document.createElement('canvas');c.width=8;c.height=2;const x=c.getContext('2d');x.drawImage(src,(w-vw)/2,(h-vh)/2,vw,vh*.05,0,0,8,2);const d=x.getImageData(0,0,8,2).data,m=[0,0,0];for(let i=0;i<d.length;i+=4)for(let j=0;j<3;j++)m[j]+=d[i+j]/16;const y=.299*m[0]+.587*m[1]+.114*m[2],k=y>125?125/y:1;return 'rgb('+m.map(v=>Math.round(v*k)).join(',')+')'}
@@ -294,8 +299,13 @@ function render(){
  <div class="txt"><div class="rail"><button class="${f.liked?'liked':''}" data-a="like" aria-label="מעניין אותי" aria-pressed="${!!f.liked}">${I.heart}</button><button class="${f.saved?'saved':''}" data-a="save" aria-label="שמירה" aria-pressed="${!!f.saved}">${I.save}</button><button data-a="share" aria-label="שיתוף">${I.share}</button><button data-a="info" aria-label="פרטים">${I.info}</button><button data-a="more" aria-label="עוד">${I.more}</button></div>
  <div class="tk"><div class="tk-a"><span class="src">${o.source?`${I.ok}${esc(o.source)}`:''}</span><h2 class="k">${esc(o.title)}</h2>${o.why?`<span class="why">✦ ${esc(o.why)}</span>`:''}<p>${esc(o.summary)}</p></div>
  <div class="tk-b"><div class="meta"><div><small>${I.cal}מתי</small><span>${esc(o.date)}</span></div><div><small>${I.pin}איפה</small><span>${esc(o.location)}</span></div><div><small>${I.ppl}למי</small><span>${esc(o.eligibility)}</span></div></div><div class="stub"><small>מחיר</small><span class="price k${free?' free':''}${(o.price||'').length>6?' long':''}">${esc(o.price)}</span></div></div></div></div></article>`}).join('');
- $('#segs').innerHTML=items.map(()=>'<i></i>').join('');document.querySelectorAll('.card').forEach(c=>{const t=c.querySelector('.tk');if(t)c.style.setProperty('--tkh',t.offsetHeight+'px')});feed.scrollTop=0;tintI=-1;onScroll();
+ $('#segs').innerHTML=items.map(()=>'<i></i>').join('');document.querySelectorAll('.card').forEach(c=>{const t=c.querySelector('.tk');if(t)c.style.setProperty('--tkh',t.offsetHeight+'px')});feed.scrollTop=0;tintI=-1;onScroll();requestAnimationFrame(markClamp);
 }
+const MX='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
+function tkh(c){const t=c&&c.querySelector('.tk');if(t)c.style.setProperty('--tkh',t.offsetHeight+'px')}
+function markClamp(){document.querySelectorAll('.meta div').forEach(d=>{const s=d.querySelector(':scope>span');if(!s||d.classList.contains('open'))return;const cut=s.scrollHeight>s.clientHeight+1,b=d.querySelector('.mx');if(cut&&!b){d.insertAdjacentHTML('beforeend',`<button class="mx" aria-expanded="false" aria-label="להציג את כל הטקסט">${MX}</button>`);tkh(d.closest('.card'))}else if(!cut&&b){b.remove();tkh(d.closest('.card'))}})}
+document.addEventListener('click',e=>{const b=e.target.closest('.mx');if(!b)return;const d=b.parentElement,o=d.classList.toggle('open');b.setAttribute('aria-expanded',o);b.setAttribute('aria-label',o?'לקצר את הטקסט':'להציג את כל הטקסט');tkh(d.closest('.card'))});
+if(document.fonts)document.fonts.ready.then(()=>markClamp());
 function idx(){return Math.max(0,Math.min(items.length-1,Math.round(feed.scrollTop/feed.clientHeight)))}
 let tintI=-1;
 function onScroll(){const i=idx();if(i!==tintI){tintI=i;tint()}document.querySelectorAll('.card')[i]?.classList.add('seen');document.querySelectorAll('#segs i').forEach((s,j)=>s.classList.toggle('on',j===i));$('#count').textContent=items.length?`${i+1} / ${items.length}`:'0 / 5'}
