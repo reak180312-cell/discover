@@ -210,7 +210,7 @@ window.claude={use:async()=>{
  return {
   collection:c=>c==='days'
    ?{orderBy:()=>({limit:n=>({onSnapshot(ok,no){let on=true;load().then(d=>on&&ok(snap(d.slice(0,n))),e=>on&&no&&no(e));return()=>{on=false}}})})}
-   :{onSnapshot(ok){fbCb=()=>ok(snap(Object.values(read())));fbCb();return()=>{fbCb=null}}},
+   :{onSnapshot(ok){fbCb=()=>ok(snap(Object.values(read())));fbCb();if(!localStorage.getItem(K+"-in"))fetch("hearts.json",{cache:"no-store"}).then(r=>r.ok?r.json():null).then(h=>{if(!Array.isArray(h))return;const a=read();for(const v of h)if(v&&v.oppId&&!a[v.oppId])a[v.oppId]=v;localStorage.setItem(K,JSON.stringify(a));localStorage.setItem(K+"-in","1");if(fbCb)fbCb()}).catch(()=>{});return()=>{fbCb=null}}},
   doc:p=>({
    onSnapshot(ok){const id=p.split('/')[1];if(p.startsWith('days/'))load().then(d=>{const x=d.find(y=>y.date===id);ok({exists:!!x,data:()=>x})},()=>{});else ok({exists:false,data:()=>undefined});return()=>{}},
    async get(){const id=p.split('/')[1],x=p.startsWith('days/')?(await load()).find(y=>y.date===id):undefined;return{exists:!!x,data:()=>x}},
